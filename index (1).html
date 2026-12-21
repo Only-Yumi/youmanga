@@ -5,40 +5,55 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>YouManga — Манга и Аниме</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    };
+  </script>
   <style>
-    body { background-color: #0f1115; color: #e4e4e7; font-family: system-ui, -apple-system, sans-serif; }
+    body { font-family: system-ui, -apple-system, sans-serif; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col bg-zinc-50 text-zinc-900 dark:bg-[#0f1115] dark:text-zinc-200 transition-colors duration-200">
 
   <!-- Шапка -->
-  <header class="sticky top-0 z-50 bg-[#161920]/95 backdrop-blur border-b border-zinc-800">
-    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-6">
+  <header class="sticky top-0 z-50 bg-white/95 dark:bg-[#161920]/95 backdrop-blur border-b border-zinc-200 dark:border-zinc-800 transition-colors">
+    <div class="max-w-6xl mx-auto px-4 min-h-16 py-2 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3 sm:gap-6 flex-wrap">
         <button onclick="switchTab('manga')" class="text-xl font-bold tracking-tight text-orange-500 flex items-center gap-2">
           <span>⚡ YouManga</span>
         </button>
-        <nav class="flex gap-2">
+        <nav class="flex gap-1.5 sm:gap-2 flex-wrap">
           <button id="tab-manga" onclick="switchTab('manga')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-orange-500 text-white transition">
             Манга
           </button>
-          <button id="tab-anime" onclick="switchTab('anime')" class="px-3 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-800 transition">
+          <button id="tab-anime" onclick="switchTab('anime')" class="px-3 py-1.5 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
             Аниме (Kodik)
+          </button>
+          <button id="tab-library" onclick="switchTab('library')" class="px-3 py-1.5 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition flex items-center gap-1.5">
+            <span>Закладки и История</span>
+            <span id="bookmarksCount" class="text-xs bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-1.5 py-0.5 rounded-full">0</span>
           </button>
         </nav>
       </div>
       
-      <form id="searchForm" onsubmit="handleSearch(event)" class="w-full max-w-xs flex gap-2">
-        <input 
-          id="searchInput" 
-          type="text" 
-          placeholder="Поиск манги..." 
-          class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-orange-500"
-        />
-        <button type="submit" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded-lg text-sm border border-zinc-700">
-          Найти
+      <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <form id="searchForm" onsubmit="handleSearch(event)" class="flex-1 sm:w-64 flex gap-2">
+          <input 
+            id="searchInput" 
+            type="text" 
+            placeholder="Поиск манги..." 
+            class="w-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-orange-500"
+          />
+          <button type="submit" class="bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg text-sm border border-zinc-300 dark:border-zinc-700 shrink-0 transition">
+            Найти
+          </button>
+        </form>
+
+        <button id="themeToggleBtn" onclick="toggleTheme()" title="Переключить тему" class="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 border border-zinc-300 dark:border-zinc-700 text-sm shrink-0 transition">
+          ☀️
         </button>
-      </form>
+      </div>
     </div>
   </header>
 
@@ -46,49 +61,257 @@
   <main id="app" class="flex-1 max-w-6xl w-full mx-auto px-4 py-6"></main>
 
   <!-- Подвал -->
-  <footer class="border-t border-zinc-800 py-6 mt-12 text-center text-xs text-zinc-500 px-4">
+  <footer class="border-t border-zinc-200 dark:border-zinc-800 py-6 mt-12 text-center text-xs text-zinc-500 px-4">
     YouManga • Каталог манги работает через открытый MangaDex API • Видеоплеер работает через API балансера Kodik (требуется личный токен).
   </footer>
 
   <script>
     const CORS_PROXY = 'https://corsproxy.io/?';
     const MD_API = 'https://api.mangadex.org';
+    const PAGE_LIMIT = 20;
+
+    const GENRES_LIST = [
+      { id: '', name: 'Все жанры' },
+      { id: '391b0423-d847-456f-aff0-8b0cfc03066b', name: 'Экшен' },
+      { id: 'cdc58593-87dd-415e-bbc0-2ec27bf404cc', name: 'Фэнтези' },
+      { id: '423e2eae-a7a2-4a8b-ac03-a8351462d71d', name: 'Романтика' },
+      { id: '4d32cc48-9f00-4cca-9b5a-a839f0764984', name: 'Комедия' },
+      { id: 'b9af3a63-f058-46de-a9a0-e0c13906197a', name: 'Драма' },
+      { id: '87cc87cd-a395-47af-b27a-93258283bbc6', name: 'Приключения' },
+      { id: '256c8bd9-4904-4360-bf4f-508a76d67183', name: 'Фантастика' },
+      { id: 'ee968100-4191-4968-93d3-f82d72be7e46', name: 'Детектив' },
+      { id: 'e5301a23-ebd9-49dd-a0cb-2add944c7fe9', name: 'Повседневность' }
+    ];
 
     let state = {
+      theme: localStorage.getItem('youmanga_theme') || 'dark',
+      mangaLang: localStorage.getItem('youmanga_lang') || 'ru', // 'ru' | 'en' | 'all'
       activeTab: 'manga',
+      isReaderOpen: false,
       kodikToken: localStorage.getItem('youmanga_kodik_token') || '',
       mangaList: [],
+      catalogPage: 1,
+      totalManga: 0,
+      searchQuery: '',
+      selectedGenre: '',
+      selectedStatus: '',
       currentManga: null,
       chapters: [],
       chapterIdx: 0,
       pages: [],
+      pagesDataSaver: [],
+      pagesHigh: [],
       pageIdx: 0,
-      readerMode: 'vertical'
+      readerMode: 'vertical',
+      imageQuality: localStorage.getItem('youmanga_quality') || 'dataSaver',
+      bookmarks: JSON.parse(localStorage.getItem('youmanga_bookmarks') || '[]'),
+      history: JSON.parse(localStorage.getItem('youmanga_history') || '[]')
     };
 
     const app = document.getElementById('app');
     const searchInput = document.getElementById('searchInput');
 
-    // Переключение вкладок Манга / Аниме
+    // ==================== ТЕМА ОФОРМЛЕНИЯ ====================
+
+    function applyTheme() {
+      const htmlEl = document.documentElement;
+      const btn = document.getElementById('themeToggleBtn');
+      if (state.theme === 'dark') {
+        htmlEl.classList.add('dark');
+        if (btn) btn.textContent = '☀️';
+      } else {
+        htmlEl.classList.remove('dark');
+        if (btn) btn.textContent = '🌙';
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('youmanga_theme', state.theme);
+      applyTheme();
+    }
+
+    applyTheme();
+
+    // ==================== ХРАНИЛИЩЕ И ЗАКЛАДКИ ====================
+
+    function updateBookmarksBadge() {
+      document.getElementById('bookmarksCount').textContent = state.bookmarks.length;
+    }
+
+    function saveStorage() {
+      localStorage.setItem('youmanga_bookmarks', JSON.stringify(state.bookmarks));
+      localStorage.setItem('youmanga_history', JSON.stringify(state.history));
+      updateBookmarksBadge();
+    }
+
+    function isBookmarked(id, type) {
+      return state.bookmarks.some(item => item.id === id && item.type === type);
+    }
+
+    function toggleBookmark(item) {
+      const idx = state.bookmarks.findIndex(b => b.id === item.id && b.type === item.type);
+      if (idx >= 0) {
+        state.bookmarks.splice(idx, 1);
+      } else {
+        state.bookmarks.unshift({ ...item, savedAt: Date.now() });
+      }
+      saveStorage();
+      if (state.activeTab === 'library') {
+        renderLibrarySection();
+      } else if (state.currentManga && state.currentManga.id === item.id && !state.isReaderOpen) {
+        renderMangaDetails();
+      }
+    }
+
+    function addToHistory(entry) {
+      state.history = state.history.filter(h => !(h.id === entry.id && h.type === entry.type));
+      state.history.unshift({ ...entry, updatedAt: Date.now() });
+      if (state.history.length > 50) state.history.pop();
+      saveStorage();
+    }
+
+    function updateHistoryPage(pageIdx) {
+      if (!state.currentManga) return;
+      const item = state.history.find(h => h.id === state.currentManga.id && h.type === 'manga');
+      if (item) {
+        item.pageIdx = pageIdx;
+        const chapter = state.chapters[state.chapterIdx];
+        const chLabel = chapter?.attributes?.chapter ? `Глава ${chapter.attributes.chapter}` : 'Сингл';
+        item.progress = pageIdx > 0 ? `${chLabel} (стр. ${pageIdx + 1})` : chLabel;
+        item.updatedAt = Date.now();
+        saveStorage();
+      }
+    }
+
+    function clearHistory() {
+      state.history = [];
+      saveStorage();
+      renderLibrarySection();
+    }
+
+    // ==================== ЭКСПОРТ И ИМПОРТ JSON ====================
+
+    function exportDataJSON() {
+      const payload = {
+        app: 'YouManga',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        bookmarks: state.bookmarks,
+        history: state.history
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `youmanga-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function triggerImportJSON() {
+      document.getElementById('importFileInput').click();
+    }
+
+    function handleImportJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.bookmarks) && !Array.isArray(parsed.history)) {
+            alert('Неверный формат файла: не найдены закладки или история.');
+            return;
+          }
+
+          if (Array.isArray(parsed.bookmarks)) {
+            const existingKeys = new Set(state.bookmarks.map(b => `${b.type}:${b.id}`));
+            const newBookmarks = parsed.bookmarks.filter(b => b && b.id && b.type && !existingKeys.has(`${b.type}:${b.id}`));
+            state.bookmarks = [...newBookmarks, ...state.bookmarks];
+          }
+
+          if (Array.isArray(parsed.history)) {
+            const existingHistKeys = new Set(state.history.map(h => `${h.type}:${h.id}`));
+            const newHistory = parsed.history.filter(h => h && h.id && h.type && !existingHistKeys.has(`${h.type}:${h.id}`));
+            state.history = [...state.history, ...newHistory].slice(0, 50);
+          }
+
+          saveStorage();
+          renderLibrarySection();
+          alert('Данные успешно импортированы и объединены с текущими!');
+        } catch (err) {
+          alert('Ошибка чтения JSON-файла. Убедитесь, что файл не повреждён.');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Горячие клавиши в читалке
+    document.addEventListener('keydown', (e) => {
+      if (!state.isReaderOpen) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (state.readerMode === 'paged') {
+          if (state.pageIdx < state.pages.length - 1) {
+            changePage(1);
+          } else if (state.chapterIdx > 0) {
+            openReader(state.chapterIdx - 1);
+          }
+        } else if (state.chapterIdx > 0) {
+          openReader(state.chapterIdx - 1);
+        }
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (state.readerMode === 'paged') {
+          if (state.pageIdx > 0) {
+            changePage(-1);
+          } else if (state.chapterIdx < state.chapters.length - 1) {
+            openReader(state.chapterIdx + 1);
+          }
+        } else if (state.chapterIdx < state.chapters.length - 1) {
+          openReader(state.chapterIdx + 1);
+        }
+      }
+    });
+
+    // Переключение вкладок
     function switchTab(tab) {
       state.activeTab = tab;
-      document.getElementById('searchForm').classList.remove('hidden');
+      state.isReaderOpen = false;
+      const searchForm = document.getElementById('searchForm');
       
-      const btnManga = document.getElementById('tab-manga');
-      const btnAnime = document.getElementById('tab-anime');
+      const tabs = ['manga', 'anime', 'library'];
+      tabs.forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          el.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-orange-500 text-white transition flex items-center gap-1.5';
+        } else {
+          el.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition flex items-center gap-1.5';
+        }
+      });
 
       if (tab === 'manga') {
-        btnManga.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-orange-500 text-white transition';
-        btnAnime.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-800 transition';
+        searchForm.classList.remove('hidden');
         searchInput.placeholder = 'Поиск манги...';
-        searchInput.value = '';
+        searchInput.value = state.searchQuery;
         loadMangaCatalog();
-      } else {
-        btnAnime.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-orange-500 text-white transition';
-        btnManga.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-800 transition';
+      } else if (tab === 'anime') {
+        searchForm.classList.remove('hidden');
         searchInput.placeholder = 'Поиск аниме в Kodik...';
         searchInput.value = '';
         renderAnimeSection();
+      } else {
+        searchForm.classList.add('hidden');
+        renderLibrarySection();
       }
     }
 
@@ -96,13 +319,15 @@
       e.preventDefault();
       const query = searchInput.value.trim();
       if (state.activeTab === 'manga') {
-        loadMangaCatalog(query);
-      } else {
+        state.searchQuery = query;
+        state.catalogPage = 1;
+        loadMangaCatalog();
+      } else if (state.activeTab === 'anime') {
         searchKodik(query);
       }
     }
 
-    // ==================== БЛОК 1: MANGADEX API ====================
+    // ==================== БЛОК 1: MANGADEX API + ЯЗЫК + ФИЛЬТРЫ + ПАГИНАЦИЯ ====================
 
     async function fetchMD(endpoint) {
       const targetUrl = `${MD_API}${endpoint}`;
@@ -116,26 +341,87 @@
       }
     }
 
-    async function loadMangaCatalog(query = '') {
-      app.innerHTML = `<div class="text-center py-20 text-zinc-400">Загрузка каталога манги...</div>`;
+    function changeMangaLang(lang, reloadDetails = false) {
+      state.mangaLang = lang;
+      localStorage.setItem('youmanga_lang', lang);
+      if (reloadDetails && state.currentManga) {
+        openManga(state.currentManga.id, state.currentManga);
+      } else {
+        state.catalogPage = 1;
+        loadMangaCatalog();
+      }
+    }
+
+    function applyMangaFilters() {
+      state.selectedGenre = document.getElementById('filterGenre').value;
+      state.selectedStatus = document.getElementById('filterStatus').value;
+      state.catalogPage = 1;
+      loadMangaCatalog();
+    }
+
+    function resetMangaFilters() {
+      state.searchQuery = '';
+      state.selectedGenre = '';
+      state.selectedStatus = '';
+      state.catalogPage = 1;
+      searchInput.value = '';
+      loadMangaCatalog();
+    }
+
+    function changeCatalogPage(newPage) {
+      const totalPages = Math.max(1, Math.ceil(state.totalManga / PAGE_LIMIT));
+      if (newPage < 1 || newPage > totalPages) return;
+      state.catalogPage = newPage;
+      loadMangaCatalog();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function getLangLabel() {
+      if (state.mangaLang === 'ru') return 'на русском';
+      if (state.mangaLang === 'en') return 'на английском';
+      return 'все языки';
+    }
+
+    async function loadMangaCatalog() {
+      state.isReaderOpen = false;
+      app.innerHTML = `
+        ${renderMangaFilterBar()}
+        <div class="text-center py-20 text-zinc-500 dark:text-zinc-400">Загрузка каталога манги (страница ${state.catalogPage})...</div>
+      `;
       try {
+        const offset = (state.catalogPage - 1) * PAGE_LIMIT;
         const params = new URLSearchParams({
-          limit: '16',
+          limit: String(PAGE_LIMIT),
+          offset: String(offset),
           'includes[]': 'cover_art',
-          'availableTranslatedLanguage[]': 'ru',
           'contentRating[]': 'safe'
         });
-        if (query) {
-          params.append('title', query);
+
+        if (state.mangaLang !== 'all') {
+          params.append('availableTranslatedLanguage[]', state.mangaLang);
+        }
+
+        if (state.searchQuery) {
+          params.append('title', state.searchQuery);
         } else {
           params.append('order[followedCount]', 'desc');
         }
 
+        if (state.selectedGenre) {
+          params.append('includedTags[]', state.selectedGenre);
+        }
+
+        if (state.selectedStatus) {
+          params.append('status[]', state.selectedStatus);
+        }
+
         const data = await fetchMD(`/manga?${params.toString()}`);
+        state.totalManga = Math.min(data.total || 0, 10000);
+
         state.mangaList = (data.data || []).map(item => {
           const attr = item.attributes;
-          const title = attr.title.ru || attr.title.en || Object.values(attr.title)[0] || 'Без названия';
-          const desc = attr.description.ru || attr.description.en || 'Описание отсутствует.';
+          const title = (state.mangaLang === 'en' ? (attr.title.en || attr.title.ru) : (attr.title.ru || attr.title.en)) || Object.values(attr.title)[0] || 'Без названия';
+          const desc = (state.mangaLang === 'en' ? (attr.description.en || attr.description.ru) : (attr.description.ru || attr.description.en)) || 'Описание отсутствует.';
           const coverRel = item.relationships.find(r => r.type === 'cover_art');
           const fileName = coverRel?.attributes?.fileName;
           const coverUrl = fileName 
@@ -146,11 +432,18 @@
             .slice(0, 3)
             .map(t => t.attributes.name.ru || t.attributes.name.en);
 
+          const statusMap = {
+            ongoing: 'Онгоинг',
+            completed: 'Завершён',
+            hiatus: 'Пауза',
+            cancelled: 'Отменён'
+          };
+
           return {
             id: item.id,
             title,
             description: desc,
-            status: attr.status === 'completed' ? 'Завершён' : 'Онгоинг',
+            status: statusMap[attr.status] || 'Онгоинг',
             cover: coverUrl,
             genres
           };
@@ -158,105 +451,295 @@
 
         renderMangaCatalog();
       } catch (err) {
-        app.innerHTML = `<div class="text-center py-20 text-red-400">Не удалось загрузить мангу. Попробуйте обновить страницу или проверить соединение.</div>`;
+        app.innerHTML = `
+          ${renderMangaFilterBar()}
+          <div class="text-center py-20 text-red-500">Не удалось загрузить мангу. Попробуйте обновить страницу или проверить соединение.</div>
+        `;
       }
     }
 
-    function renderMangaCatalog() {
-      if (!state.mangaList.length) {
-        app.innerHTML = `<div class="text-center py-20 text-zinc-400">По вашему запросу ничего не найдено.</div>`;
-        return;
-      }
-      app.innerHTML = `
-        <h1 class="text-2xl font-bold mb-6">Каталог манги (на русском)</h1>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-5">
-          ${state.mangaList.map(m => `
-            <div onclick="openManga('${m.id}')" class="group cursor-pointer bg-[#161920] rounded-xl overflow-hidden border border-zinc-800 hover:border-orange-500 transition flex flex-col">
-              <div class="aspect-[2/3] overflow-hidden bg-zinc-900">
-                <img src="${m.cover}" alt="${m.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" />
-              </div>
-              <div class="p-3 flex-1 flex flex-col justify-between">
-                <div>
-                  <span class="text-xs text-orange-400 font-medium">${m.status}</span>
-                  <h2 class="font-semibold text-sm mt-0.5 line-clamp-2">${m.title}</h2>
-                </div>
-                <p class="text-xs text-zinc-500 mt-2 line-clamp-1">${m.genres.join(' • ') || 'Манга'}</p>
-              </div>
+    function renderMangaFilterBar() {
+      const hasFilters = state.searchQuery || state.selectedGenre || state.selectedStatus;
+      return `
+        <div class="bg-white dark:bg-[#161920] p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 mb-6 flex flex-wrap items-center justify-between gap-3 shadow-sm dark:shadow-none">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Переключатель языка -->
+            <div class="inline-flex rounded-lg bg-zinc-100 dark:bg-zinc-900 p-1 border border-zinc-200 dark:border-zinc-700">
+              <button onclick="changeMangaLang('ru')" class="px-2.5 py-1 rounded-md text-xs font-medium transition ${state.mangaLang === 'ru' ? 'bg-orange-500 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}">
+                🇷🇺 Русский
+              </button>
+              <button onclick="changeMangaLang('en')" class="px-2.5 py-1 rounded-md text-xs font-medium transition ${state.mangaLang === 'en' ? 'bg-orange-500 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}">
+                🇬🇧 English
+              </button>
+              <button onclick="changeMangaLang('all')" class="px-2.5 py-1 rounded-md text-xs font-medium transition ${state.mangaLang === 'all' ? 'bg-orange-500 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'}">
+                🌐 Все
+              </button>
             </div>
-          `).join('')}
+
+            <select id="filterGenre" onchange="applyMangaFilters()" class="bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500">
+              ${GENRES_LIST.map(g => `<option value="${g.id}" ${state.selectedGenre === g.id ? 'selected' : ''}>${g.name}</option>`).join('')}
+            </select>
+
+            <select id="filterStatus" onchange="applyMangaFilters()" class="bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500">
+              <option value="" ${state.selectedStatus === '' ? 'selected' : ''}>Любой статус</option>
+              <option value="ongoing" ${state.selectedStatus === 'ongoing' ? 'selected' : ''}>Онгоинг</option>
+              <option value="completed" ${state.selectedStatus === 'completed' ? 'selected' : ''}>Завершён</option>
+              <option value="hiatus" ${state.selectedStatus === 'hiatus' ? 'selected' : ''}>На паузе</option>
+            </select>
+          </div>
+
+          ${hasFilters ? `
+            <button onclick="resetMangaFilters()" class="text-xs text-orange-600 dark:text-orange-400 hover:opacity-80 px-3 py-1.5 bg-orange-500/10 rounded-lg">
+              ✕ Сбросить фильтры
+            </button>
+          ` : `<span class="text-xs text-zinc-500">Найдено тайтлов: ${state.totalManga}</span>`}
         </div>
       `;
     }
 
-    async function openManga(mangaId) {
+    function renderPaginationBar() {
+      const totalPages = Math.max(1, Math.ceil(state.totalManga / PAGE_LIMIT));
+      if (totalPages <= 1) return '';
+
+      return `
+        <div class="flex items-center justify-center gap-3 mt-8">
+          <button 
+            onclick="changeCatalogPage(${state.catalogPage - 1})" 
+            ${state.catalogPage <= 1 ? 'disabled' : ''} 
+            class="px-4 py-2 bg-white dark:bg-[#161920] border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm font-medium hover:border-orange-500 disabled:opacity-30 transition">
+            ← Назад
+          </button>
+          
+          <span class="text-sm text-zinc-700 dark:text-zinc-300 bg-white dark:bg-[#161920] px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800">
+            Страница <strong class="text-orange-500">${state.catalogPage}</strong> из ${totalPages}
+          </span>
+
+          <button 
+            onclick="changeCatalogPage(${state.catalogPage + 1})" 
+            ${state.catalogPage >= totalPages ? 'disabled' : ''} 
+            class="px-4 py-2 bg-white dark:bg-[#161920] border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm font-medium hover:border-orange-500 disabled:opacity-30 transition">
+            Вперёд →
+          </button>
+        </div>
+      `;
+    }
+
+    function renderMangaCatalog() {
+      const filterBar = renderMangaFilterBar();
+      if (!state.mangaList.length) {
+        app.innerHTML = `${filterBar}<div class="text-center py-20 text-zinc-500 dark:text-zinc-400">По выбранным фильтрам ничего не найдено.</div>`;
+        return;
+      }
+      app.innerHTML = `
+        ${filterBar}
+        <div class="flex items-center justify-between mb-6">
+          <h1 class="text-2xl font-bold">Каталог манги (${getLangLabel()})</h1>
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">Стр. ${state.catalogPage}</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+          ${state.mangaList.map(m => {
+            const saved = isBookmarked(m.id, 'manga');
+            return `
+              <div onclick="openManga('${m.id}')" class="group cursor-pointer bg-white dark:bg-[#161920] rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 hover:border-orange-500 transition flex flex-col relative shadow-sm dark:shadow-none">
+                ${saved ? `<span class="absolute top-2 right-2 z-10 bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow">★ В закладках</span>` : ''}
+                <div class="aspect-[2/3] overflow-hidden bg-zinc-200 dark:bg-zinc-900">
+                  <img src="${m.cover}" alt="${m.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" />
+                </div>
+                <div class="p-3 flex-1 flex flex-col justify-between">
+                  <div>
+                    <span class="text-xs text-orange-500 font-medium">${m.status}</span>
+                    <h2 class="font-semibold text-sm mt-0.5 line-clamp-2">${m.title}</h2>
+                  </div>
+                  <p class="text-xs text-zinc-500 mt-2 line-clamp-1">${m.genres.join(' • ') || 'Манга'}</p>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ${renderPaginationBar()}
+      `;
+    }
+
+    async function openManga(mangaId, cachedMeta = null) {
+      state.isReaderOpen = false;
       document.getElementById('searchForm').classList.add('hidden');
-      const manga = state.mangaList.find(m => m.id === mangaId);
-      state.currentManga = manga;
-      app.innerHTML = `<div class="text-center py-20 text-zinc-400">Загрузка списка глав...</div>`;
+      let manga = state.mangaList.find(m => m.id === mangaId) || cachedMeta;
+      app.innerHTML = `<div class="text-center py-20 text-zinc-500 dark:text-zinc-400">Загрузка тайтла и списка глав...</div>`;
 
       try {
+        if (!manga) {
+          const mRes = await fetchMD(`/manga/${mangaId}?includes[]=cover_art`);
+          const item = mRes.data;
+          const attr = item.attributes;
+          const coverRel = item.relationships.find(r => r.type === 'cover_art');
+          const fileName = coverRel?.attributes?.fileName;
+          manga = {
+            id: item.id,
+            title: attr.title.ru || attr.title.en || 'Без названия',
+            description: attr.description.ru || attr.description.en || 'Описание отсутствует.',
+            status: attr.status === 'completed' ? 'Завершён' : 'Онгоинг',
+            cover: fileName ? `https://uploads.mangadex.org/covers/${item.id}/${fileName}.256.jpg` : 'https://placehold.co/256x360/161920/e4e4e7?text=Нет+обложки',
+            genres: (attr.tags || []).filter(t => t.attributes.group === 'genre').slice(0, 3).map(t => t.attributes.name.ru || t.attributes.name.en)
+          };
+        }
+        state.currentManga = manga;
+
         const params = new URLSearchParams({
           limit: '100',
-          'translatedLanguage[]': 'ru',
           'order[chapter]': 'desc'
         });
+
+        if (state.mangaLang !== 'all') {
+          params.append('translatedLanguage[]', state.mangaLang);
+        } else {
+          params.append('translatedLanguage[]', 'ru');
+          params.append('translatedLanguage[]', 'en');
+        }
+
         const data = await fetchMD(`/manga/${mangaId}/feed?${params.toString()}`);
         state.chapters = (data.data || []).filter(ch => ch.attributes.pages > 0);
 
-        app.innerHTML = `
-          <button onclick="switchTab('manga')" class="text-sm text-zinc-400 hover:text-white mb-4 inline-block">← Назад в каталог</button>
-          <div class="flex flex-col md:flex-row gap-6 bg-[#161920] p-6 rounded-2xl border border-zinc-800">
-            <img src="${manga.cover}" class="w-48 rounded-xl object-cover self-center md:self-start shadow-lg" />
-            <div class="flex-1">
-              <div class="flex flex-wrap gap-2 mb-2">
-                <span class="px-2.5 py-0.5 text-xs rounded-full bg-orange-500/20 text-orange-400">${manga.status}</span>
-                ${manga.genres.map(g => `<span class="px-2.5 py-0.5 text-xs rounded-full bg-zinc-800 text-zinc-300">${g}</span>`).join('')}
-              </div>
-              <h1 class="text-2xl md:text-3xl font-bold mb-3">${manga.title}</h1>
-              <p class="text-zinc-300 text-sm leading-relaxed mb-6 line-clamp-5">${manga.description}</p>
+        renderMangaDetails();
+      } catch (e) {
+        app.innerHTML = `<div class="text-center py-20 text-red-500">Ошибка загрузки тайтла.</div>`;
+      }
+    }
+
+    function renderMangaDetails() {
+      state.isReaderOpen = false;
+      const manga = state.currentManga;
+      const bookmarked = isBookmarked(manga.id, 'manga');
+      const historyItem = state.history.find(h => h.id === manga.id && h.type === 'manga');
+      const resumeIdx = historyItem ? state.chapters.findIndex(c => c.id === historyItem.chapterId) : -1;
+      const savedPageIdx = (resumeIdx >= 0 && historyItem.pageIdx) ? historyItem.pageIdx : 0;
+
+      app.innerHTML = `
+        <button onclick="switchTab('manga')" class="text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white mb-4 inline-block">← Назад в каталог</button>
+        <div class="flex flex-col md:flex-row gap-6 bg-white dark:bg-[#161920] p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm dark:shadow-none">
+          <img src="${manga.cover}" class="w-48 rounded-xl object-cover self-center md:self-start shadow-lg" />
+          <div class="flex-1">
+            <div class="flex flex-wrap gap-2 mb-2">
+              <span class="px-2.5 py-0.5 text-xs rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-400">${manga.status}</span>
+              ${(manga.genres || []).map(g => `<span class="px-2.5 py-0.5 text-xs rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">${g}</span>`).join('')}
+            </div>
+            <h1 class="text-2xl md:text-3xl font-bold mb-3">${manga.title}</h1>
+            <p class="text-zinc-600 dark:text-zinc-300 text-sm leading-relaxed mb-6 line-clamp-5">${manga.description || ''}</p>
+            
+            <div class="flex flex-wrap gap-3">
               ${state.chapters.length ? `
-                <button onclick="openReader(${state.chapters.length - 1})" class="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-6 py-2.5 rounded-lg transition">
-                  Читать с 1 главы
+                <button onclick="openReader(${resumeIdx >= 0 ? resumeIdx : state.chapters.length - 1}, ${savedPageIdx})" class="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-6 py-2.5 rounded-lg transition">
+                  ${resumeIdx >= 0 ? `Продолжить (${historyItem.progress})` : 'Читать с 1 главы'}
                 </button>
-              ` : `<p class="text-sm text-zinc-500">Доступных глав на русском пока нет.</p>`}
+              ` : ''}
+
+              <button id="bookmarkBtn" class="px-5 py-2.5 rounded-lg border font-medium text-sm transition ${bookmarked ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-300' : 'bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:border-zinc-400'}">
+                ${bookmarked ? '★ В закладках' : '☆ В закладки'}
+              </button>
             </div>
           </div>
+        </div>
 
-          <h3 class="text-xl font-bold mt-8 mb-4">Главы на русском (${state.chapters.length})</h3>
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-8 mb-4">
+          <h3 class="text-xl font-bold">Список глав (${state.chapters.length})</h3>
+          
+          <!-- Переключатель языка глав прямо на странице тайтла -->
+          <div class="inline-flex rounded-lg bg-zinc-100 dark:bg-[#161920] p-1 border border-zinc-200 dark:border-zinc-800">
+            <button onclick="changeMangaLang('ru', true)" class="px-2.5 py-1 rounded-md text-xs font-medium transition ${state.mangaLang === 'ru' ? 'bg-orange-500 text-white' : 'text-zinc-600 dark:text-zinc-400'}">
+              🇷🇺 RU
+            </button>
+            <button onclick="changeMangaLang('en', true)" class="px-2.5 py-1 rounded-md text-xs font-medium transition ${state.mangaLang === 'en' ? 'bg-orange-500 text-white' : 'text-zinc-600 dark:text-zinc-400'}">
+              🇬🇧 EN
+            </button>
+            <button onclick="changeMangaLang('all', true)" class="px-2.5 py-1 rounded-md text-xs font-medium transition ${state.mangaLang === 'all' ? 'bg-orange-500 text-white' : 'text-zinc-600 dark:text-zinc-400'}">
+              RU + EN
+            </button>
+          </div>
+        </div>
+
+        ${state.chapters.length === 0 ? `
+          <div class="bg-white dark:bg-[#161920] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-8 text-center">
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-3">На выбранном языке (${getLangLabel()}) глав пока нет.</p>
+            ${state.mangaLang === 'ru' ? `<button onclick="changeMangaLang('en', true)" class="text-xs bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition">Показать главы на английском (EN)</button>` : ''}
+          </div>
+        ` : `
           <div class="space-y-2">
             ${state.chapters.map((ch, idx) => {
               const num = ch.attributes.chapter ? `Глава ${ch.attributes.chapter}` : 'Сингл';
               const name = ch.attributes.title ? ` — ${ch.attributes.title}` : '';
+              const langBadge = (ch.attributes.translatedLanguage || '').toUpperCase();
+              const isLastRead = historyItem && historyItem.chapterId === ch.id;
               return `
-                <div onclick="openReader(${idx})" class="flex items-center justify-between p-4 bg-[#161920] hover:bg-zinc-800/80 rounded-xl border border-zinc-800 cursor-pointer transition">
-                  <span class="font-medium text-sm">${num}${name}</span>
-                  <span class="text-xs text-zinc-400">${ch.attributes.pages} стр. →</span>
+                <div onclick="openReader(${idx}, ${isLastRead ? savedPageIdx : 0})" class="flex items-center justify-between p-4 bg-white dark:bg-[#161920] hover:bg-zinc-100 dark:hover:bg-zinc-800/80 rounded-xl border ${isLastRead ? 'border-orange-500/70' : 'border-zinc-200 dark:border-zinc-800'} cursor-pointer transition">
+                  <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${langBadge === 'RU' ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}">${langBadge}</span>
+                    <span class="font-medium text-sm">${num}${name}</span>
+                    ${isLastRead ? `<span class="text-[11px] bg-orange-500/15 text-orange-600 dark:text-orange-400 px-2 py-0.5 rounded">${historyItem.progress}</span>` : ''}
+                  </div>
+                  <span class="text-xs text-zinc-500 dark:text-zinc-400 shrink-0">${ch.attributes.pages} стр. →</span>
                 </div>
               `;
             }).join('')}
           </div>
-        `;
-      } catch (e) {
-        app.innerHTML = `<div class="text-center py-20 text-red-400">Ошибка загрузки глав.</div>`;
-      }
+        `}
+      `;
+
+      document.getElementById('bookmarkBtn').onclick = () => toggleBookmark({
+        id: manga.id,
+        type: 'manga',
+        title: manga.title,
+        cover: manga.cover,
+        status: manga.status
+      });
     }
 
-    async function openReader(chapterIdx) {
+    async function openReader(chapterIdx, initialPageIdx = 0) {
+      state.isReaderOpen = true;
       state.chapterIdx = chapterIdx;
-      state.pageIdx = 0;
+      state.pageIdx = initialPageIdx;
       const chapter = state.chapters[chapterIdx];
-      app.innerHTML = `<div class="text-center py-20 text-zinc-400">Загрузка страниц главы...</div>`;
+      const chLabel = chapter.attributes.chapter ? `Глава ${chapter.attributes.chapter}` : 'Сингл';
+
+      addToHistory({
+        id: state.currentManga.id,
+        type: 'manga',
+        title: state.currentManga.title,
+        cover: state.currentManga.cover,
+        chapterId: chapter.id,
+        pageIdx: initialPageIdx,
+        progress: initialPageIdx > 0 ? `${chLabel} (стр. ${initialPageIdx + 1})` : chLabel
+      });
+
+      app.innerHTML = `<div class="text-center py-20 text-zinc-500 dark:text-zinc-400">Загрузка страниц главы...</div>`;
 
       try {
         const data = await fetchMD(`/at-home/server/${chapter.id}`);
         const baseUrl = data.baseUrl;
         const hash = data.chapter.hash;
-        state.pages = data.chapter.dataSaver.map(file => `${baseUrl}/data-saver/${hash}/${file}`);
+        state.pagesDataSaver = (data.chapter.dataSaver || []).map(file => `${baseUrl}/data-saver/${hash}/${file}`);
+        state.pagesHigh = (data.chapter.data || []).map(file => `${baseUrl}/data/${hash}/${file}`);
+        
+        applyQualityArray();
+        if (state.pageIdx >= state.pages.length) state.pageIdx = 0;
         renderReader();
         window.scrollTo(0, 0);
       } catch (e) {
-        app.innerHTML = `<div class="text-center py-20 text-red-400">Не удалось загрузить страницы главы.</div>`;
+        app.innerHTML = `<div class="text-center py-20 text-red-500">Не удалось загрузить страницы главы.</div>`;
       }
+    }
+
+    function applyQualityArray() {
+      if (state.imageQuality === 'high' && state.pagesHigh.length) {
+        state.pages = state.pagesHigh;
+      } else {
+        state.pages = state.pagesDataSaver.length ? state.pagesDataSaver : state.pagesHigh;
+      }
+    }
+
+    function toggleImageQuality() {
+      state.imageQuality = state.imageQuality === 'dataSaver' ? 'high' : 'dataSaver';
+      localStorage.setItem('youmanga_quality', state.imageQuality);
+      applyQualityArray();
+      renderReader();
     }
 
     function toggleReaderMode() {
@@ -268,6 +751,7 @@
       const next = state.pageIdx + delta;
       if (next >= 0 && next < state.pages.length) {
         state.pageIdx = next;
+        updateHistoryPage(next);
         renderReader();
         window.scrollTo(0, 0);
       }
@@ -281,24 +765,32 @@
       const hasNext = state.chapterIdx > 0;
 
       app.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 bg-[#161920] p-3 rounded-xl border border-zinc-800">
-          <button onclick="openManga('${manga.id}')" class="text-sm text-zinc-300 hover:text-orange-400">← К списку глав</button>
-          <span class="font-semibold text-sm">${manga.title} • ${title}</span>
-          <button onclick="toggleReaderMode()" class="text-xs bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded-lg border border-zinc-700">
-            Режим: ${state.readerMode === 'vertical' ? 'Лента' : 'Постранично'}
-          </button>
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 bg-white dark:bg-[#161920] p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm dark:shadow-none">
+          <button onclick="renderMangaDetails()" class="text-sm text-zinc-600 dark:text-zinc-300 hover:text-orange-500">← К списку глав</button>
+          <div class="text-center">
+            <span class="font-semibold text-sm block">${manga.title} • ${title}</span>
+            <span class="text-[11px] text-zinc-500">Управление: стрелки клавиатуры ← / →</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleImageQuality()" class="text-xs px-3 py-1.5 rounded-lg border transition ${state.imageQuality === 'high' ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-600 dark:text-emerald-300' : 'bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'}">
+              Качество: ${state.imageQuality === 'high' ? 'HD (Оригинал)' : 'Сжатое'}
+            </button>
+            <button onclick="toggleReaderMode()" class="text-xs bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700">
+              Режим: ${state.readerMode === 'vertical' ? 'Лента' : 'Постранично'}
+            </button>
+          </div>
         </div>
 
         <div class="flex flex-col items-center">
           ${state.readerMode === 'vertical'
-            ? state.pages.map(src => `<img src="${src}" class="max-w-3xl w-full" loading="lazy" />`).join('')
+            ? state.pages.map((src, idx) => `<img src="${src}" onclick="updateHistoryPage(${idx})" class="max-w-3xl w-full cursor-pointer shadow-sm" loading="lazy" />`).join('')
             : `
               <div class="relative max-w-3xl w-full select-none">
-                <img src="${state.pages[state.pageIdx]}" onclick="changePage(1)" class="w-full cursor-pointer rounded-lg" />
+                <img src="${state.pages[state.pageIdx]}" onclick="changePage(1)" class="w-full cursor-pointer rounded-lg shadow-md" />
                 <div class="flex justify-between items-center mt-4">
-                  <button onclick="changePage(-1)" ${state.pageIdx === 0 ? 'disabled' : ''} class="px-4 py-2 bg-zinc-800 rounded-lg disabled:opacity-40">← Назад</button>
-                  <span class="text-sm text-zinc-400">Стр. ${state.pageIdx + 1} из ${state.pages.length}</span>
-                  <button onclick="changePage(1)" ${state.pageIdx === state.pages.length - 1 ? 'disabled' : ''} class="px-4 py-2 bg-zinc-800 rounded-lg disabled:opacity-40">Вперёд →</button>
+                  <button onclick="changePage(-1)" ${state.pageIdx === 0 ? 'disabled' : ''} class="px-4 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg disabled:opacity-40">← Назад</button>
+                  <span class="text-sm text-zinc-500 dark:text-zinc-400">Стр. ${state.pageIdx + 1} из ${state.pages.length}</span>
+                  <button onclick="changePage(1)" ${state.pageIdx === state.pages.length - 1 ? 'disabled' : ''} class="px-4 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg disabled:opacity-40">Вперёд →</button>
                 </div>
               </div>
             `
@@ -306,7 +798,7 @@
         </div>
 
         <div class="max-w-3xl mx-auto flex justify-between gap-4 mt-8">
-          <button onclick="openReader(${state.chapterIdx + 1})" ${!hasPrev ? 'disabled' : ''} class="flex-1 py-3 bg-[#161920] border border-zinc-800 rounded-xl disabled:opacity-30 hover:border-orange-500 transition">
+          <button onclick="openReader(${state.chapterIdx + 1})" ${!hasPrev ? 'disabled' : ''} class="flex-1 py-3 bg-white dark:bg-[#161920] border border-zinc-200 dark:border-zinc-800 rounded-xl disabled:opacity-30 hover:border-orange-500 transition">
             ← Предыдущая глава
           </button>
           <button onclick="openReader(${state.chapterIdx - 1})" ${!hasNext ? 'disabled' : ''} class="flex-1 py-3 bg-orange-500 text-white font-semibold rounded-xl disabled:opacity-30 hover:bg-orange-600 transition">
@@ -326,11 +818,12 @@
     }
 
     function renderAnimeSection(results = null) {
+      state.isReaderOpen = false;
       app.innerHTML = `
-        <div class="bg-[#161920] p-5 rounded-2xl border border-zinc-800 mb-6">
+        <div class="bg-white dark:bg-[#161920] p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 mb-6 shadow-sm dark:shadow-none">
           <h1 class="text-xl font-bold mb-2">Аниме-плеер (Kodik API)</h1>
-          <p class="text-xs text-zinc-400 mb-4">
-            У Kodik нет базы манги — он используется только для видео. Вставьте ваш личный API-токен Kodik (сохраняется локально в вашем браузере), чтобы искать и смотреть аниме.
+          <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
+            Вставьте ваш личный API-токен Kodik (сохраняется локально в вашем браузере), чтобы искать и смотреть аниме.
           </p>
           <div class="flex flex-col sm:flex-row gap-2 max-w-xl">
             <input 
@@ -338,7 +831,7 @@
               type="password" 
               value="${state.kodikToken}" 
               placeholder="Ваш API-токен Kodik..." 
-              class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-orange-500"
+              class="flex-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-orange-500"
             />
             <button onclick="saveKodikToken()" class="bg-orange-500 hover:bg-orange-600 text-white font-medium px-4 py-2 rounded-lg text-sm transition">
               Сохранить токен
@@ -349,8 +842,8 @@
         <div id="kodikPlayerArea" class="mb-8 hidden"></div>
         <div id="kodikResults">
           ${state.kodikToken 
-            ? '<p class="text-sm text-zinc-400">Введите название аниме в строку поиска сверху, чтобы найти релизы в базе Kodik.</p>' 
-            : '<p class="text-sm text-amber-400/90">Для работы поиска и плеера укажите действующий токен Kodik.</p>'}
+            ? '<p class="text-sm text-zinc-500 dark:text-zinc-400">Введите название аниме в строку поиска сверху, чтобы найти релизы в базе Kodik.</p>' 
+            : '<p class="text-sm text-amber-600 dark:text-amber-400/90">Для работы поиска и плеера укажите действующий токен Kodik.</p>'}
         </div>
       `;
 
@@ -367,7 +860,7 @@
       if (!query) return;
 
       const resultsDiv = document.getElementById('kodikResults');
-      resultsDiv.innerHTML = `<div class="text-zinc-400 py-10 text-center">Поиск в базе Kodik...</div>`;
+      resultsDiv.innerHTML = `<div class="text-zinc-500 dark:text-zinc-400 py-10 text-center">Поиск в базе Kodik...</div>`;
 
       try {
         const url = `https://kodikapi.com/search?token=${encodeURIComponent(state.kodikToken)}&title=${encodeURIComponent(query)}&types=anime-serial,anime&with_material_data=true`;
@@ -375,55 +868,80 @@
         const data = await res.json();
 
         if (data.error) {
-          resultsDiv.innerHTML = `<div class="text-red-400 py-6">Ошибка API Kodik: ${data.error}</div>`;
+          resultsDiv.innerHTML = `<div class="text-red-500 py-6">Ошибка API Kodik: ${data.error}</div>`;
           return;
         }
 
         displayKodikResults(data.results || []);
       } catch (err) {
-        resultsDiv.innerHTML = `<div class="text-red-400 py-6">Ошибка сети при обращении к Kodik API.</div>`;
+        resultsDiv.innerHTML = `<div class="text-red-500 py-6">Ошибка сети при обращении к Kodik API.</div>`;
       }
     }
 
     function displayKodikResults(items) {
       const resultsDiv = document.getElementById('kodikResults');
       if (!items.length) {
-        resultsDiv.innerHTML = `<div class="text-zinc-400 py-10 text-center">Ничего не найдено.</div>`;
+        resultsDiv.innerHTML = `<div class="text-zinc-500 dark:text-zinc-400 py-10 text-center">Ничего не найдено.</div>`;
         return;
       }
 
       resultsDiv.innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          ${items.map(item => {
+          ${items.map((item) => {
             const poster = item.material_data?.poster_url || 'https://placehold.co/300x420/161920/e4e4e7?text=Аниме';
             const year = item.year || '';
             const translation = item.translation?.title || 'Озвучка';
             const link = item.link.startsWith('//') ? 'https:' + item.link : item.link;
+            const saved = isBookmarked(item.id, 'anime');
+
             return `
-              <div onclick="playKodik('${link}', '${item.title.replace(/'/g, "\'")}')" class="cursor-pointer bg-[#161920] rounded-xl overflow-hidden border border-zinc-800 hover:border-orange-500 transition flex gap-3 p-3">
-                <img src="${poster}" class="w-20 h-28 object-cover rounded-lg bg-zinc-900 shrink-0" />
-                <div class="flex flex-col justify-between">
+              <div class="bg-white dark:bg-[#161920] rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 hover:border-orange-500 transition flex gap-3 p-3 shadow-sm dark:shadow-none">
+                <img onclick="playKodik('${link}', '${item.title.replace(/'/g, "\'")}', '${item.id}', '${poster}', '${translation.replace(/'/g, "\'")}')" src="${poster}" class="w-20 h-28 object-cover rounded-lg bg-zinc-200 dark:bg-zinc-900 shrink-0 cursor-pointer" />
+                <div class="flex flex-col justify-between flex-1">
                   <div>
-                    <h3 class="font-semibold text-sm line-clamp-2">${item.title}</h3>
-                    <p class="text-xs text-zinc-400 mt-1">${year} • ${translation}</p>
+                    <h3 onclick="playKodik('${link}', '${item.title.replace(/'/g, "\'")}', '${item.id}', '${poster}', '${translation.replace(/'/g, "\'")}')" class="font-semibold text-sm line-clamp-2 cursor-pointer hover:text-orange-500">${item.title}</h3>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">${year} • ${translation}</p>
                   </div>
-                  <span class="text-xs text-orange-400 font-medium">▶ Смотреть</span>
+                  <div class="flex items-center justify-between mt-2">
+                    <button onclick="playKodik('${link}', '${item.title.replace(/'/g, "\'")}', '${item.id}', '${poster}', '${translation.replace(/'/g, "\'")}')" class="text-xs text-orange-500 font-medium">▶ Смотреть</button>
+                    <button onclick="toggleBookmark({ id: '${item.id}', type: 'anime', title: '${item.title.replace(/'/g, "\'")}', cover: '${poster}', link: '${link}', extra: '${translation.replace(/'/g, "\'")}' }); displayKodikResults(window._lastKodikItems);" class="text-xs px-2 py-1 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 ${saved ? 'text-amber-500' : 'text-zinc-500 dark:text-zinc-400'}">
+                      ${saved ? '★ Сохранено' : '☆ В закладки'}
+                    </button>
+                  </div>
                 </div>
               </div>
             `;
           }).join('')}
         </div>
       `;
+      window._lastKodikItems = items;
     }
 
-    function playKodik(iframeUrl, title) {
+    function playKodik(iframeUrl, title, id = '', poster = '', translation = '') {
+      if (id) {
+        addToHistory({
+          id,
+          type: 'anime',
+          title,
+          cover: poster || 'https://placehold.co/300x420/161920/e4e4e7?text=Аниме',
+          link: iframeUrl,
+          progress: translation || 'Просмотр'
+        });
+      }
+
       const playerArea = document.getElementById('kodikPlayerArea');
+      if (!playerArea) {
+        switchTab('anime');
+        setTimeout(() => playKodik(iframeUrl, title, id, poster, translation), 50);
+        return;
+      }
+
       playerArea.classList.remove('hidden');
       playerArea.innerHTML = `
-        <div class="bg-[#161920] p-4 rounded-2xl border border-zinc-800">
+        <div class="bg-white dark:bg-[#161920] p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm dark:shadow-none">
           <div class="flex justify-between items-center mb-3">
             <h2 class="font-bold text-base">${title}</h2>
-            <button onclick="document.getElementById('kodikPlayerArea').classList.add('hidden'); document.getElementById('kodikPlayerArea').innerHTML='';" class="text-xs text-zinc-400 hover:text-white">✕ Закрыть плеер</button>
+            <button onclick="document.getElementById('kodikPlayerArea').classList.add('hidden'); document.getElementById('kodikPlayerArea').innerHTML='';" class="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white">✕ Закрыть плеер</button>
           </div>
           <div class="aspect-video w-full rounded-xl overflow-hidden bg-black">
             <iframe src="${iframeUrl}" class="w-full h-full" frameborder="0" allowfullscreen allow="autoplay *; fullscreen *"></iframe>
@@ -433,7 +951,87 @@
       playerArea.scrollIntoView({ behavior: 'smooth' });
     }
 
-    // Старт с каталога манги
+    // ==================== БЛОК 3: ЗАКЛАДКИ, ИСТОРИЯ И БЭКАП ====================
+
+    function renderLibrarySection() {
+      state.isReaderOpen = false;
+      app.innerHTML = `
+        <!-- Панель резервного копирования -->
+        <div class="bg-white dark:bg-[#161920] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 mb-8 flex flex-wrap items-center justify-between gap-4 shadow-sm dark:shadow-none">
+          <div>
+            <h2 class="text-sm font-semibold">Резервное копирование данных</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Сохраните закладки и историю в JSON-файл, чтобы перенести их в другой браузер.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="file" id="importFileInput" accept=".json,application/json" onchange="handleImportJSON(event)" class="hidden" />
+            <button onclick="exportDataJSON()" class="px-3.5 py-2 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-medium rounded-lg border border-zinc-300 dark:border-zinc-700 transition">
+              ↓ Экспорт JSON
+            </button>
+            <button onclick="triggerImportJSON()" class="px-3.5 py-2 bg-orange-500/15 hover:bg-orange-500/25 text-orange-600 dark:text-orange-400 text-xs font-medium rounded-lg border border-orange-500/40 transition">
+              ↑ Импорт JSON
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-10">
+          <h1 class="text-2xl font-bold mb-4">Мои закладки (${state.bookmarks.length})</h1>
+          ${state.bookmarks.length === 0 
+            ? `<div class="bg-white dark:bg-[#161920] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">Закладок пока нет. Добавляйте понравившуюся мангу или аниме нажатием на «☆ В закладки».</div>`
+            : `
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+                ${state.bookmarks.map(item => `
+                  <div class="bg-white dark:bg-[#161920] rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 hover:border-orange-500 transition flex flex-col shadow-sm dark:shadow-none">
+                    <div onclick="${item.type === 'manga' ? `openManga('${item.id}')` : `playKodik('${item.link}', '${item.title.replace(/'/g, "\'")}', '${item.id}', '${item.cover}', '${item.extra || ''}')`}" class="cursor-pointer aspect-[2/3] overflow-hidden bg-zinc-200 dark:bg-zinc-900 relative">
+                      <span class="absolute top-2 left-2 bg-zinc-950/80 text-[10px] px-2 py-0.5 rounded uppercase tracking-wider text-orange-400 font-semibold">
+                        ${item.type === 'manga' ? 'Манга' : 'Аниме'}
+                      </span>
+                      <img src="${item.cover}" class="w-full h-full object-cover hover:scale-105 transition duration-300" />
+                    </div>
+                    <div class="p-3 flex-1 flex flex-col justify-between">
+                      <h3 onclick="${item.type === 'manga' ? `openManga('${item.id}')` : `playKodik('${item.link}', '${item.title.replace(/'/g, "\'")}')`}" class="font-semibold text-sm line-clamp-2 cursor-pointer hover:text-orange-500">${item.title}</h3>
+                      <button onclick="toggleBookmark({ id: '${item.id}', type: '${item.type}' })" class="mt-3 text-xs text-red-500 hover:text-red-400 text-left">
+                        ✕ Убрать из закладок
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `
+          }
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold">История просмотра и чтения (${state.history.length})</h2>
+            ${state.history.length > 0 ? `<button onclick="clearHistory()" class="text-xs text-zinc-500 hover:text-red-500">Очистить историю</button>` : ''}
+          </div>
+          ${state.history.length === 0
+            ? `<div class="bg-white dark:bg-[#161920] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">История пуста. Откройте любую главу манги или серию аниме, и она появится здесь.</div>`
+            : `
+              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                ${state.history.map(item => `
+                  <div onclick="${item.type === 'manga' ? `openManga('${item.id}')` : `playKodik('${item.link}', '${item.title.replace(/'/g, "\'")}')`}" class="cursor-pointer bg-white dark:bg-[#161920] rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-orange-500 p-3 flex gap-3 transition shadow-sm dark:shadow-none">
+                    <img src="${item.cover}" class="w-16 h-24 object-cover rounded-lg bg-zinc-200 dark:bg-zinc-900 shrink-0" />
+                    <div class="flex flex-col justify-between">
+                      <div>
+                        <span class="text-[10px] uppercase tracking-wider font-semibold ${item.type === 'manga' ? 'text-orange-500' : 'text-sky-500'}">
+                          ${item.type === 'manga' ? 'Манга' : 'Аниме'}
+                        </span>
+                        <h3 class="font-semibold text-sm line-clamp-2 mt-0.5">${item.title}</h3>
+                      </div>
+                      <p class="text-xs text-zinc-500 dark:text-zinc-400">Остановились: <span class="text-zinc-800 dark:text-zinc-200 font-medium">${item.progress}</span></p>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `
+          }
+        </div>
+      `;
+    }
+
+    // Инициализация
+    updateBookmarksBadge();
     loadMangaCatalog();
   </script>
 </body>
